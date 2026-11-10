@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>opencode 用量悬浮 HUD · 方案预览</title>
+<style>
+  :root{
+    --bg:#0e0e10; --panel:#151517; --panel2:#1c1c1e; --panel3:#232324; --panel4:#2c2c2e;
+    --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.12); --line3:rgba(255,255,255,.20);
+    --fg:#f9fafb; --fg2:#adb2b8; --fg3:#81858c; --fg4:#61666b;
+    --acc:#5686fe; --ok:#4ed17e; --warn:#f7ad31; --bad:#f2555a;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+  html,body{margin:0;padding:0;background:#08080a}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--fg);
+  }
+  .canvas{
+    width:2400px; height:1760px; position:relative; padding:44px 48px 40px;
+    background:
+      radial-gradient(1200px 600px at 12% -6%, rgba(86,134,254,.10), transparent 60%),
+      radial-gradient(900px 500px at 96% -4%, rgba(247,173,49,.07), transparent 55%),
+      linear-gradient(180deg,#0b0b0d 0%,#08080a 60%,#0a0a0c 100%);
+  }
+  .canvas:before{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background-image:radial-gradient(rgba(255,255,255,.055) 1px, transparent 1px);
+    background-size:34px 34px; opacity:.5;
+    mask-image:linear-gradient(180deg,rgba(0,0,0,.9),transparent 70%);
+  }
+
+  /* ---------- header ---------- */
+  header{position:relative; display:flex; align-items:flex-start; justify-content:space-between; height:150px}
+  .brand{display:flex; align-items:center; gap:18px}
+  .brand-mark{
+    width:54px;height:54px;border-radius:15px;display:grid;place-items:center;
+    background:linear-gradient(150deg,#33343a,#17171a); border:1px solid var(--line2);
+    box-shadow:0 10px 26px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.10);
+  }
+  .brand-mark svg{display:block}
+  h1{font-size:40px; line-height:1.1; margin:0 0 10px; letter-spacing:-.6px; font-weight:700}
+  h1 span{color:var(--fg3); font-weight:500}
+  .sub{font-size:18px; color:var(--fg3); letter-spacing:.2px}
+  .sub b{color:var(--fg2); font-weight:500}
+  .chips{display:flex; gap:12px; padding-top:8px}
+  .chip{
+    display:flex; align-items:center; gap:9px; height:40px; padding:0 16px; border-radius:99px;
+    background:rgba(255,255,255,.035); border:1px solid var(--line); color:var(--fg2);
+    font-size:15px; letter-spacing:.2px; white-space:nowrap;
+  }
+  .chip.brandline{border-color:rgba(86,134,254,.35); background:rgba(86,134,254,.10); color:#c6d5ff}
+  .dot{width:7px;height:7px;border-radius:99px;background:var(--ok);box-shadow:0 0 10px rgba(78,209,126,.8)}
+  .dot.acc{background:var(--acc); box-shadow:0 0 10px rgba(86,134,254,.9)}
+
+  /* ---------- layout ---------- */
+  .main{display:flex; gap:40px; height:1300px}
+  .app{
+    width:1400px; height:1300px; flex:none; position:relative; border-radius:20px; overflow:hidden;
+    background:linear-gradient(180deg,#151517,#111113);
+    border:1px solid rgba(255,255,255,.10);
+    box-shadow:0 40px 90px rgba(0,0,0,.62), 0 0 0 1px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .app-top{
+    height:52px; display:flex; align-items:center; gap:14px; padding:0 20px;
+    background:#131315; border-bottom:1px solid var(--line); position:relative; z-index:2;
+  }
+  .lights{display:flex; gap:8px}
+  .lights i{width:12px;height:12px;border-radius:99px;display:block}
+  .lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+  .app-name{font-size:14.5px;color:var(--fg3);margin-left:4px;letter-spacing:.3px}
+  .app-name b{color:var(--fg2);font-weight:600}
+  .app-body{display:flex; height:calc(100% - 52px)}
+
+  /* sidebar */
+  .sidebar{width:286px; flex:none; background:rgba(255,255,255,.016); border-right:1px solid var(--line); padding:18px 14px}
+  .side-label{font-size:12px;color:var(--fg4);letter-spacing:1.4px;text-transform:uppercase;padding:6px 10px 12px;font-weight:600}
+  .ws{display:flex;align-items:center;gap:11px;height:42px;padding:0 11px;border-radius:9px;font-size:15px;color:var(--fg2)}
+  .ws .ic{width:20px;height:20px;border-radius:5px;background:rgba(255,255,255,.08);display:grid;place-items:center;font-size:11px;color:var(--fg3);flex:none}
+  .ws.active{background:rgba(255,255,255,.075); color:var(--fg); box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+  .ws.active .ic{background:rgba(86,134,254,.25); color:#bacdff}
+  .side-sep{height:1px;background:var(--line);margin:16px 10px}
+  .sess{height:36px;display:flex;align-items:center;gap:10px;padding:0 11px;border-radius:8px;font-size:14.5px;color:var(--fg3)}
+  .sess .bd{width:6px;height:6px;border-radius:99px;background:var(--fg4)}
+  .sess.on{color:var(--fg);background:rgba(255,255,255,.045)}
+  .sess.on .bd{background:var(--ok);box-shadow:0 0 8px rgba(78,209,126,.8)}
+  .side-foot{margin-top:auto}
+
+  /* chat */
+  .chat{flex:1; display:flex; flex-direction:column; position:relative; min-width:0}
+  .chat-head{height:62px; display:flex; align-items:center; gap:12px; padding:0 30px; border-bottom:1px solid var(--line)}
+  .chat-title{font-size:17px;font-weight:600}
+  .chat-meta{font-size:13px;color:var(--fg4);font-family:var(--mono)}
+  .chat-head .grow{flex:1}
+  .badge-model{
+    display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:8px;
+    background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:13px;color:var(--fg2);font-family:var(--mono)
+  }
+  .chat-scroll{flex:1; padding:30px 42px 20px; display:flex; flex-direction:column; gap:22px; overflow:hidden}
+  .msg-user{
+    align-self:flex-end; max-width:560px; padding:14px 18px; border-radius:16px 16px 5px 16px;
+    background:#26262a; border:1px solid rgba(255,255,255,.06); font-size:15.5px; line-height:1.62; color:#e8e9ec;
+  }
+  .msg-a{max-width:660px; font-size:15.5px; line-height:1.72; color:#d6d8dd}
+  .msg-a .p{margin:0 0 12px}
+  .msg-a b{color:#fff}
+  .msg-a .kbd{font-family:var(--mono);font-size:13px;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:#c9cbcf}
+  .code{
+    border:1px solid var(--line); border-radius:11px; overflow:hidden; background:#101012; margin:4px 0 12px;
+  }
+  .code-top{height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--fg4);font-family:var(--mono);background:rgba(255,255,255,.02)}
+  .code pre{margin:0;padding:14px 16px;font-family:var(--mono);font-size:13px;line-height:1.75;color:#a9adb6}
+  .code .k{color:#8fb3ff}.code .s{color:#9ad59f}.code .c{color:#5b5f68}
+  .tool-row{
+    display:flex; align-items:center; gap:10px; height:38px; padding:0 12px; margin:0 0 14px;
+    border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.022);
+    font-size:13px; color:var(--fg3); max-width:520px;
+  }
+  .tool-ic{width:22px;height:22px;border-radius:6px;background:rgba(86,134,254,.16);display:grid;place-items:center;flex:none}
+  .tool-name{font-family:var(--mono);color:#c9cbcf;font-size:12.5px}
+  .tool-arg{color:var(--fg4);font-family:var(--mono);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tool-ok{margin-left:auto;color:#6fbf8f;font-size:12px;font-family:var(--mono)}
+  .bullets{margin:0; padding-left:20px; font-size:15px; line-height:1.95; color:#c3c6cc}
+  .bullets li::marker{color:#5d6169}
+  .composer{
+    margin:6px 40px 26px; min-height:72px; border-radius:16px; border:1px solid var(--line2);
+    background:rgba(255,255,255,.028); display:flex; align-items:center; padding:0 16px; gap:14px;
+  }
+  .composer .ph{flex:1;font-size:15px;color:var(--fg4)}
+  .composer .send{width:34px;height:34px;border-radius:10px;background:#3a3b40;display:grid;place-items:center}
+  .composer .tool{width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,.05);display:grid;place-items:center;color:var(--fg3);font-size:13px}
+
+  /* ---------- HUD expanded card (in app) ---------- */
+  .hud{
+    position:absolute; right:34px; bottom:126px; width:372px; z-index:5;
+    border-radius:17px; padding:17px 18px 13px;
+    background:rgba(31,31,34,.90);
+    -webkit-backdrop-filter:blur(26px) saturate(160%); backdrop-filter:blur(26px) saturate(160%);
+    border:1px solid rgba(255,255,255,.13);
+    box-shadow:0 26px 60px rgba(0,0,0,.70), 0 4px 14px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.09);
+  }
+  .hud:after{
+    content:""; position:absolute; inset:-1px; border-radius:18px; pointer-events:none;
+    background:linear-gradient(150deg,rgba(255,255,255,.10),transparent 42%);
+    mask:linear-gradient(180deg,#000,transparent 55%);
+  }
+  .hud-head{display:flex;align-items:center;gap:9px;margin-bottom:14px;position:relative;z-index:1}
+  .hud-logo{width:22px;height:22px;border-radius:7px;background:linear-gradient(150deg,#f7ad31,#e2681f);display:grid;place-items:center;box-shadow:0 2px 8px rgba(226,104,31,.45)}
+  .hud-name{font-size:14px;font-weight:650;letter-spacing:.1px}
+  .plan{font-size:11px;font-weight:700;letter-spacing:.5px;color:#ffd9a1;background:rgba(247,173,49,.16);border:1px solid rgba(247,173,49,.35);border-radius:5px;padding:2px 6px}
+  .hud-head .grow{flex:1}
+  .icon-btn{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#9a9ea6;border:1px solid transparent}
+  .icon-btn:hover{background:rgba(255,255,255,.07)}
+  .grip{width:22px;height:26px;display:grid;place-items:center;color:#5f636b;cursor:grab}
+  .hud-hero{display:flex;align-items:center;gap:15px;margin-bottom:13px;position:relative;z-index:1}
+  .ringwrap{position:relative;width:72px;height:72px;flex:none}
+  .ringwrap .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;letter-spacing:-.5px}
+  .ringwrap .num small{font-size:11px;font-weight:600;color:#c9a463;margin-left:1px}
+  .hero-txt .t1{font-size:13px;color:#9a9ea6;margin-bottom:3px}
+  .hero-txt .t2{font-size:12.5px;color:#f0c580;font-weight:600}
+  .hero-txt .t3{font-size:11.5px;color:#6d7178;margin-top:4px;font-family:var(--mono)}
+  .hud-rows{position:relative;z-index:1;border-top:1px solid rgba(255,255,255,.07);padding-top:11px;margin-top:2px}
+  .row{margin-bottom:11px}
+  .row-top{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+  .row-name{font-size:12px;color:#a9adb4;letter-spacing:.2px}
+  .row-val{font-size:12px;font-weight:700;color:#e6e8ec;margin-left:auto;font-variant-numeric:tabular-nums}
+  .row-sub{font-size:10.5px;color:#63676e;font-variant-numeric:tabular-nums}
+  .bar{height:5px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px}
+  .fill-warn{background:linear-gradient(90deg,#d98f22,#f7ad31)}
+  .fill-ok{background:linear-gradient(90deg,#2f9e5f,#4ed17e)}
+  .fill-acc{background:linear-gradient(90deg,#3a63c4,#5686fe)}
+  .stats{display:flex;gap:8px;margin:2px 0 12px;position:relative;z-index:1}
+  .stat{
+    flex:1;display:flex;align-items:baseline;gap:5px;height:26px;padding:0 8px;border-radius:7px;
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);
+    font-size:10px;color:#7f848c;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden
+  }
+  .stat b{font-size:11.5px;color:#e8eaee;font-weight:700}
+  .stat span{font-size:10px}
+  .hud-foot{
+    display:flex;align-items:center;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07);
+    font-size:10.5px;color:#63676e;position:relative;z-index:1;font-variant-numeric:tabular-nums
+  }
+  .hud-foot .src{margin-left:auto;display:flex;align-items:center;gap:5px;color:#8fa6d8}
+  .hud-foot .sd{width:5px;height:5px;border-radius:99px;background:var(--acc);box-shadow:0 0 8px rgba(86,134,254,.9)}
+
+  /* collapsed pill anchor + hover */
+  .hud-pill{position:absolute; right:34px; bottom:126px; z-index:6; display:flex; align-items:center}
+  .hoverlit{box-shadow:0 0 0 4px rgba(247,173,49,.10), 0 12px 30px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.09)}
+  .cursor-ico{position:absolute; right:-15px; bottom:-17px; filter:drop-shadow(0 3px 6px rgba(0,0,0,.65))}
+  .hud-tag{
+    position:absolute; right:0; top:-42px; display:flex; align-items:center; gap:8px;
+    background:rgba(12,12,14,.88); border:1px solid rgba(86,134,254,.34); color:#b9c9f8;
+    font-size:12px; padding:6px 11px; border-radius:8px; white-space:nowrap;
+    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+  }
+  .hud-tag .b{width:16px;height:16px;border-radius:99px;background:rgba(86,134,254,.22);color:#c8d7ff;display:grid;place-items:center;font-size:10px;font-weight:700}
+
+  /* mini card used in vignettes */
+  .mini-card{
+    width:198px; padding:11px 12px 10px; border-radius:11px;
+    background:rgba(31,31,34,.96); border:1px solid rgba(255,255,255,.13);
+    box-shadow:0 14px 30px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .mc-top{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+  .mc-dot{width:8px;height:8px;border-radius:99px;background:linear-gradient(150deg,#f7ad31,#e2681f);display:block}
+  .mc-top b{font-size:11px;font-weight:650}
+  .mc-top em{font-style:normal;font-size:9px;font-weight:700;color:#ffd9a1;background:rgba(247,173,49,.16);border:1px solid rgba(247,173,49,.32);border-radius:4px;padding:1px 4px}
+  .mc-mid{display:flex;align-items:baseline;gap:7px;margin-bottom:8px}
+  .mc-pct{font-size:19px;font-weight:700;letter-spacing:-.5px;color:#f7ad31}
+  .mc-win{font-size:9.5px;color:#7f848c}
+  .mc-bar{height:4px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;margin-bottom:5px}
+  .mc-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#d98f22,#f7ad31)}
+  .mc-foot{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.07);font-size:9px;color:#63676e;display:flex}
+  .mc-foot span{margin-left:auto;color:#8fa6d8}
+
+  /* ghost / drag hint */
+  .drag-hint{
+    position:absolute; right:34px; bottom:88px; width:372px; z-index:4;
+    border:1.5px dashed rgba(86,134,254,.45); border-radius:14px; height:16px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .annot{
+    position:absolute; display:flex; align-items:center; gap:8px; z-index:6;
+    background:rgba(12,12,14,.82); border:1px solid rgba(86,134,254,.34); color:#b9c9f8;
+    font-size:12.5px; padding:6px 11px; border-radius:8px; letter-spacing:.2px;
+    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+  }
+  .annot .b{width:16px;height:16px;border-radius:99px;background:rgba(86,134,254,.22);color:#c8d7ff;display:grid;place-items:center;font-size:10px;font-weight:700}
+
+  /* ---------- right column ---------- */
+  .col{width:844px; flex:none; display:flex; flex-direction:column; gap:28px}
+  .vcard{
+    position:relative; border-radius:17px; padding:22px 24px;
+    background:linear-gradient(180deg,rgba(255,255,255,.036),rgba(255,255,255,.014));
+    border:1px solid var(--line); box-shadow:0 18px 40px rgba(0,0,0,.35)
+  }
+  .vhead{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .vnum{
+    width:26px;height:26px;border-radius:8px;background:rgba(86,134,254,.16);border:1px solid rgba(86,134,254,.34);
+    color:#c2d2ff;font-size:13px;font-weight:700;display:grid;place-items:center;flex:none
+  }
+  .vtitle{font-size:19px;font-weight:650;letter-spacing:-.1px}
+  .vtag{font-size:11.5px;color:var(--fg4);border:1px solid var(--line);border-radius:5px;padding:2px 7px;font-family:var(--mono)}
+  .vcap{font-size:14.5px;line-height:1.7;color:var(--fg3);margin:10px 0 0}
+  .vcap b{color:var(--fg2);font-weight:600}
+  .stage{
+    border-radius:12px; border:1px solid var(--line);
+    background:
+      radial-gradient(340px 140px at 22% 0%, rgba(86,134,254,.10), transparent 70%),
+      #101012;
+    position:relative; overflow:hidden;
+  }
+  .stage .edge{position:absolute; top:0; bottom:0; right:0; width:2px; background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.06)); box-shadow:-14px 0 34px rgba(0,0,0,.55)}
+
+  /* pills */
+  .pill{
+    display:flex;align-items:center;gap:9px;height:34px;padding:0 13px 0 10px;border-radius:99px;
+    background:rgba(36,36,39,.94); border:1px solid rgba(255,255,255,.13);
+    box-shadow:0 10px 26px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08);
+    -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px);
+  }
+  .pill .lbl{font-size:12.5px;font-weight:700;letter-spacing:.2px;font-variant-numeric:tabular-nums}
+  .pill .sub2{font-size:10.5px;color:#8b9098;font-family:var(--mono)}
+  .vtab{
+    position:absolute; right:0; top:50%; transform:translateY(-50%);
+    width:34px; height:118px; border-radius:11px 0 0 11px;
+    background:rgba(36,36,39,.94); border:1px solid rgba(255,255,255,.13); border-right:none;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+    box-shadow:-10px 0 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08);
+    -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px);
+  }
+  .vtab .vt{writing-mode:vertical-rl; text-orientation:mixed; font-size:11.5px;font-weight:700;letter-spacing:1.5px;color:#e6e8ec;font-variant-numeric:tabular-nums}
+  .vtab .grip2{width:2px;height:22px;border-radius:2px;background:rgba(255,255,255,.16)}
+
+  /* sequence frames */
+  .seq{display:flex; gap:14px; margin-top:8px}
+  .frame{flex:1; height:182px; position:relative}
+  .fl{position:absolute; left:10px; top:9px; font-size:10.5px;color:var(--fg4);font-family:var(--mono);letter-spacing:.3px;z-index:3}
+  .frame .fl{left:3px; top:-19px}
+  .frame .fl b{color:var(--fg2)}
+  
+  .frame .screen{position:absolute; inset:0; border-radius:12px; background:#0f0f11; border:1px solid var(--line); overflow:hidden}
+  .frame .screen .wall{position:absolute; inset:0; background:
+      radial-gradient(220px 120px at 30% 10%, rgba(86,134,254,.09), transparent 70%);}
+  .frame .edge2{position:absolute; top:0; bottom:0; right:0; width:2px; background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.06))}
+  .mini{position:absolute; background:rgba(36,36,39,.95); border:1px solid rgba(255,255,255,.13); box-shadow:0 8px 20px rgba(0,0,0,.5)}
+
+  /* settings popover */
+  .pop{
+    width:312px; border-radius:14px; background:rgba(30,30,33,.97); border:1px solid var(--line2);
+    box-shadow:0 24px 50px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.07); padding:14px;
+  }
+  .pop-title{font-size:11.5px;color:#8b9098;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;margin:0 0 8px 4px}
+  .opt{display:flex;align-items:center;gap:10px;height:29px;padding:0 9px;border-radius:8px;font-size:12.5px;color:#c2c5cc}
+  .opt .rd{width:16px;height:16px;border-radius:99px;border:1.5px solid #565a61;flex:none;display:grid;place-items:center}
+  .opt.on{background:rgba(86,134,254,.14); color:#eaeefb}
+  .opt.on .rd{border-color:#7fa2ff}
+  .opt.on .rd:after{content:"";width:7px;height:7px;border-radius:99px;background:#7fa2ff;box-shadow:0 0 8px rgba(127,162,255,.9)}
+  .opt .tail{margin-left:auto;font-size:11px;color:#6d7178;font-family:var(--mono)}
+  .pop-sep{height:1px;background:var(--line);margin:10px 4px}
+  .toggle{display:flex;align-items:center;gap:10px;height:31px;padding:0 9px;font-size:12.5px;color:#c2c5cc}
+  .sw{margin-left:auto;width:34px;height:20px;border-radius:99px;background:#3a3d43;position:relative;flex:none}
+  .sw:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:99px;background:#d8dae0}
+  .sw.on{background:#3f6ae0}
+  .sw.on:after{left:16px;background:#fff}
+  .srcbox{
+    display:flex;gap:12px;align-items:flex-start;padding:13px 14px;border-radius:11px;
+    background:rgba(86,134,254,.07);border:1px solid rgba(86,134,254,.22);margin-top:14px
+  }
+  .srcbox .si{width:26px;height:26px;border-radius:8px;background:rgba(86,134,254,.18);display:grid;place-items:center;flex:none}
+  .srcbox .st{font-size:12.5px;line-height:1.65;color:#b7c4e4}
+  .srcbox .st b{color:#dde6fb}
+  .mono{font-family:var(--mono);font-size:11.5px;color:#a9b6d6}
+
+  /* specs footer */
+  .specs{display:flex; gap:18px; margin-top:38px}
+  .spec{
+    flex:1; border-radius:15px; padding:18px 20px; border:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(255,255,255,.032),rgba(255,255,255,.012));
+  }
+  .spec .sh{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+  .spec .sh i{width:7px;height:7px;border-radius:99px;background:var(--acc);box-shadow:0 0 10px rgba(86,134,254,.8);display:block}
+  .spec .sh b{font-size:16px;font-weight:650}
+  .spec p{margin:0;font-size:13px;line-height:1.72;color:var(--fg3)}
+  .spec code{font-family:var(--mono);font-size:12px;color:#a9b6d6;background:rgba(86,134,254,.10);border:1px solid rgba(86,134,254,.18);border-radius:4px;padding:1px 5px}
+  .note{position:absolute; right:48px; bottom:14px; font-size:12px; color:#4b4e55; font-family:var(--mono)}
+</style>
+</head>
+<body>
+<div class="canvas">
+
+  <header>
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="9" stroke="#8aa4ff" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="42 15"/>
+          <circle cx="12" cy="12" r="3.4" fill="#f7ad31"/>
+        </svg>
+      </div>
+      <div>
+        <h1>opencode 用量悬浮 HUD <span>· 方案预览</span></h1>
+        <div class="sub">DeepSeek Harness 插件 · <b>shell.overlay</b> 全局悬浮层 · 标签式收起 · <b>悬停展开</b> · 可拖动 / 贴边吸附 / 自动隐藏</div>
+      </div>
+    </div>
+    <div class="chips">
+      <div class="chip brandline"><span class="dot acc"></span>默认每 5 分钟刷新</div>
+      <div class="chip"><span class="dot"></span>OpenCode Go / Plus 额度</div>
+      <div class="chip">示意数据 · 非真实账号</div>
+    </div>
+  </header>
+
+  <div class="main">
+
+    <!-- ============ 应用窗口 ============ -->
+    <section class="app">
+      <div class="app-top">
+        <div class="lights"><i></i><i></i><i></i></div>
+        <div class="app-name"><b>DeepSeek Harness</b> · desktop</div>
+      </div>
+      <div class="app-body">
+        <aside class="sidebar">
+          <div class="side-label">工作区</div>
+          <div class="ws active"><span class="ic">◧</span>opencode用量显示插件</div>
+          <div class="ws"><span class="ic">◇</span>harness plugins</div>
+          <div class="ws"><span class="ic">⌘</span>OpenCode</div>
+          <div class="ws"><span class="ic">✎</span>博客</div>
+          <div class="side-sep"></div>
+          <div class="side-label">会话</div>
+          <div class="sess on"><span class="bd"></span>用量 HUD 插件方案</div>
+          <div class="sess"><span class="bd"></span>拖拽吸附实现细节</div>
+          <div class="sess"><span class="bd"></span>额度接口调研</div>
+          <div class="sess"><span class="bd"></span>预览图迭代</div>
+          <div class="side-sep"></div>
+          <div class="sess"><span class="bd"></span>更早的会话</div>
+        </aside>
+
+        <div class="chat">
+          <div class="chat-head">
+            <div class="chat-title">用量 HUD 插件方案</div>
+            <div class="chat-meta">deepseek-v4.1-flash</div>
+            <div class="grow"></div>
+            <div class="badge-model">● 运行中</div>
+          </div>
+
+          <div class="chat-scroll">
+            <div class="msg-user">做一个插件，用来实时显示 opencode 订阅的用量信息（刷新时间可选，默认 5 分钟一次），悬浮样式，可拖动到任意位置，靠近边缘自动吸附隐藏，只显示一个标签。</div>
+
+            <div class="msg-a">
+              <p class="p">方案已就绪：Host 半在 <span class="kbd">$DSH_HOME</span> 下定时采集额度快照，浏览器半注册到 <span class="kbd">shell.overlay</span>，只渲染一枚可拖动的标签。</p>
+              <div class="code">
+                <div class="code-top">opencode-usage-hud</div>
+<pre><span class="c">// 刷新间隔可配置，默认 5 分钟</span>
+<span class="k">refreshInterval</span>: <span class="s">'5m'</span>  <span class="c">// 1m · 2m · 5m · 15m · 30m · 60m · manual</span>
+<span class="k">snapEdge</span>: <span class="s">48</span>       <span class="c">// 距边缘 ≤48px 自动吸附</span>
+<span class="k">autoHideAfter</span>: <span class="s">2500</span>  <span class="c">// 贴边闲置 2.5s 滑出隐藏</span>
+<span class="k">hoverExpandDelay</span>: <span class="s">120</span> <span class="c">// 悬停 120ms 展开详情卡</span></pre>
+              </div>
+              <p class="p">参考图已经生成，右侧是三态放大稿。</p>
+
+              <div class="tool-row">
+                <span class="tool-ic">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9db9ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
+                </span>
+                <span class="tool-name">Bash</span>
+                <span class="tool-arg">读取 opencode 用量表结构</span>
+                <span class="tool-ok">✓ 完成</span>
+              </div>
+
+              <ul class="bullets">
+                <li>数据源：<b>GET opencode.ai/zen/go/v1/usage</b> 官方额度优先，失败时降级本地并标注来源</li>
+                <li>交互：拖动 → 贴边吸附 → 闲置滑出，只留 10px 标签条</li>
+                <li>视觉：深色玻璃质感 + 单标签，颜色随占用率 绿 → 琥珀 → 红</li>
+              </ul>
+
+              <div class="msg-user" style="margin-top:18px">好，这个方向可以，先按方案落地。</div>
+
+              <div class="msg-a">
+                <p class="p">收到。先做 Host 半的额度采集与本地缓存，再接 <span class="kbd">shell.overlay</span> 的拖拽 / 吸附组件，最后补刷新设置与降级标注。</p>
+                <div class="tool-row" style="margin-bottom:0">
+                  <span class="tool-ic">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9db9ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                  </span>
+                  <span class="tool-name">Plan</span>
+                  <span class="tool-arg">写插件骨架 → 采集接口 → HUD 组件</span>
+                  <span class="tool-ok">待确认</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="composer">
+            <div class="tool">+</div>
+            <div class="ph">继续输入指令，或按 / 调用命令…</div>
+            <div class="send">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 19V5M12 5l-6 6M12 5l6 6" stroke="#e9eaee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 收起态：鼠标悬停后展开为右侧详情卡 -->
+      <div class="hud-pill">
+        <div class="pill hoverlit">
+          <svg width="18" height="18" viewBox="0 0 18 18">
+            <circle cx="9" cy="9" r="7" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="2.4"/>
+            <circle cx="9" cy="9" r="7" fill="none" stroke="#f7ad31" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="29.9 44" transform="rotate(-90 9 9)"/>
+          </svg>
+          <span class="lbl">68%</span>
+          <span class="sub2">Go</span>
+        </div>
+        <svg class="cursor-ico" width="19" height="21" viewBox="0 0 20 22" fill="none">
+          <path d="M3 2.5 16.2 10.1 10.4 11.2 13.6 17.6 11.2 18.8 8 12.4 4.4 16.6Z" fill="#f9fafb" stroke="#101012" stroke-width="1.3" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="hud" style="bottom:180px">
+        <div class="hud-tag"><span class="b">↗</span>鼠标停在标签上 · 120ms 展开，移出 200ms 收起</div>
+        <div class="hud-head">
+          <div class="grip">
+            <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor"><circle cx="3" cy="3" r="1.3"/><circle cx="9" cy="3" r="1.3"/><circle cx="3" cy="7" r="1.3"/><circle cx="9" cy="7" r="1.3"/><circle cx="3" cy="11" r="1.3"/><circle cx="9" cy="11" r="1.3"/></svg>
+          </div>
+          <div class="hud-logo">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 18 18 6M8 6h10v10" stroke="#2a1a08" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="hud-name">opencode</div>
+          <div class="plan">GO</div>
+          <div class="grow"></div>
+          <div class="icon-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7M21 3v6h-6"/></svg>
+          </div>
+          <div class="icon-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </div>
+        </div>
+
+        <div class="hud-hero">
+          <div class="ringwrap">
+            <svg width="72" height="72" viewBox="0 0 72 72">
+              <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="7"/>
+              <circle cx="36" cy="36" r="30" fill="none" stroke="#f7ad31" stroke-width="7" stroke-linecap="round"
+                      stroke-dasharray="128 189" transform="rotate(-90 36 36)"/>
+            </svg>
+            <div class="num">68<small>%</small></div>
+          </div>
+          <div class="hero-txt">
+            <div class="t1">5 小时滚动窗口</div>
+            <div class="t2">2 小时 47 分后重置</div>
+            <div class="t3">上限 = 月额度 20%</div>
+          </div>
+        </div>
+
+        <div class="hud-rows">
+          <div class="row">
+            <div class="row-top"><span class="row-name">5 小时窗口</span><span class="row-val">68%</span></div>
+            <div class="bar"><i class="fill-warn" style="width:68%"></i></div>
+            <div class="row-top" style="margin:5px 0 0"><span class="row-sub">额度 = 月额度 20% · 23:02 重置</span><span class="row-sub" style="margin-left:auto">2h47m</span></div>
+          </div>
+          <div class="row">
+            <div class="row-top"><span class="row-name">本周</span><span class="row-val">41%</span></div>
+            <div class="bar"><i class="fill-acc" style="width:41%"></i></div>
+            <div class="row-top" style="margin:5px 0 0"><span class="row-sub">额度 = 月额度 50% · 周一 08:00 重置</span><span class="row-sub" style="margin-left:auto">5d 12h</span></div>
+          </div>
+          <div class="row" style="margin-bottom:9px">
+            <div class="row-top"><span class="row-name">本月</span><span class="row-val">26%</span></div>
+            <div class="bar"><i class="fill-ok" style="width:26%"></i></div>
+            <div class="row-top" style="margin:5px 0 0"><span class="row-sub">订阅周年重置 · 11-21 09:13</span><span class="row-sub" style="margin-left:auto">10d 13h</span></div>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><b>113</b><span>今日请求</span></div>
+          <div class="stat"><b>$49.53</b><span>本月计费</span></div>
+          <div class="stat"><b>$0.00</b><span>Go 自付</span></div>
+        </div>
+
+        <div class="hud-foot">
+          <span>20:15 更新</span><span>·</span><span>每 5 分钟</span>
+          <span class="src"><i class="sd"></i>官方额度</span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ============ 右栏 ============ -->
+    <aside class="col">
+
+      <!-- ① 收起态 -->
+      <div class="vcard" style="height:360px">
+        <div class="vhead">
+          <div class="vnum">1</div>
+          <div class="vtitle">收起态 · 标签式（默认）</div>
+          <div class="vtag">pill / edge tab</div>
+        </div>
+        <div class="vcap">默认只显示一个标签：<b>进度环 + 百分比</b>（取 5h / 周 / 月三窗口中最紧张的一项）。吸附到左右边缘时自动转为竖排标签。</div>
+        <div style="display:flex; gap:16px; margin-top:16px">
+          <div class="stage" style="flex:1.15; height:186px">
+            <div class="fl">悬浮态</div>
+            <div style="position:absolute; left:50%; top:52%; transform:translate(-50%,-50%)">
+              <div class="pill">
+                <svg width="18" height="18" viewBox="0 0 18 18">
+                  <circle cx="9" cy="9" r="7" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="2.4"/>
+                  <circle cx="9" cy="9" r="7" fill="none" stroke="#f7ad31" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="29.9 44" transform="rotate(-90 9 9)"/>
+                </svg>
+                <span class="lbl">68%</span>
+                <span class="sub2">Go</span>
+              </div>
+            </div>
+            <div class="edge"></div>
+          </div>
+          <div class="stage" style="flex:1; height:186px">
+            <div class="fl" style="top:auto; bottom:10px">贴左边吸附</div>
+            <div class="vtab" style="right:auto; left:0; border-radius:0 11px 11px 0; border-right:1px solid rgba(255,255,255,.13); border-left:none; box-shadow:10px 0 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08)">
+              <div class="grip2"></div>
+              <svg width="16" height="16" viewBox="0 0 18 18">
+                <circle cx="9" cy="9" r="7" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="2.4"/>
+                <circle cx="9" cy="9" r="7" fill="none" stroke="#f7ad31" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="29.9 44" transform="rotate(-90 9 9)"/>
+              </svg>
+              <div class="vt">68%</div>
+              <div class="grip2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ② 悬停展开 -->
+      <div class="vcard" style="height:420px">
+        <div class="vhead">
+          <div class="vnum">2</div>
+          <div class="vtitle">悬停展开 · 移出收起</div>
+          <div class="vtag">hover 120ms · out 200ms</div>
+        </div>
+        <div class="vcap">默认只有一枚标签；鼠标移入 <b>120ms</b> 后从标签位置向上弹出详情卡，锚点按所在象限自动避开窗口边缘。移出 <b>200ms</b> 收回，拖动期间不触发展开。</div>
+        <div class="seq" style="margin-top:14px">
+          <div class="frame" style="height:184px">
+            <div class="fl"><b>1</b> 默认 · 只有标签</div>
+            <div class="screen">
+              <div class="wall"></div>
+              <div style="position:absolute; right:18px; bottom:14px; display:flex; align-items:center">
+                <div class="pill">
+                  <svg width="18" height="18" viewBox="0 0 18 18">
+                    <circle cx="9" cy="9" r="7" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="2.4"/>
+                    <circle cx="9" cy="9" r="7" fill="none" stroke="#f7ad31" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="29.9 44" transform="rotate(-90 9 9)"/>
+                  </svg>
+                  <span class="lbl">68%</span>
+                  <span class="sub2">Go</span>
+                </div>
+                <svg width="17" height="19" viewBox="0 0 20 22" fill="none" style="margin-left:-4px;margin-bottom:-15px">
+                  <path d="M3 2.5 16.2 10.1 10.4 11.2 13.6 17.6 11.2 18.8 8 12.4 4.4 16.6Z" fill="#f9fafb" stroke="#101012" stroke-width="1.3" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div class="edge2"></div>
+            </div>
+          </div>
+          <div class="frame" style="height:184px">
+            <div class="fl"><b>2</b> 悬停 120ms 后展开</div>
+            <div class="screen">
+              <div class="wall"></div>
+              <div class="mini-card" style="position:absolute; right:14px; bottom:62px">
+                <div class="mc-top"><span class="mc-dot"></span><b>opencode</b><em>GO</em></div>
+                <div class="mc-mid"><span class="mc-pct">68%</span><span class="mc-win">5 小时窗口</span></div>
+                <div class="mc-bar"><i style="width:68%"></i></div>
+                <div class="mc-bar"><i style="width:41%;background:linear-gradient(90deg,#3a63c4,#5686fe)"></i></div>
+                <div class="mc-bar"><i style="width:26%;background:linear-gradient(90deg,#2f9e5f,#4ed17e)"></i></div>
+                <div class="mc-foot">20:15 更新<span>每 5 分钟</span></div>
+              </div>
+              <div style="position:absolute; right:18px; bottom:14px; display:flex; align-items:center">
+                <div class="pill hoverlit">
+                  <svg width="18" height="18" viewBox="0 0 18 18">
+                    <circle cx="9" cy="9" r="7" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="2.4"/>
+                    <circle cx="9" cy="9" r="7" fill="none" stroke="#f7ad31" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="29.9 44" transform="rotate(-90 9 9)"/>
+                  </svg>
+                  <span class="lbl">68%</span>
+                  <span class="sub2">Go</span>
+                </div>
+                <svg width="17" height="19" viewBox="0 0 20 22" fill="none" style="margin-left:-4px;margin-bottom:-15px">
+                  <path d="M3 2.5 16.2 10.1 10.4 11.2 13.6 17.6 11.2 18.8 8 12.4 4.4 16.6Z" fill="#f9fafb" stroke="#101012" stroke-width="1.3" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div class="edge2"></div>
+            </div>
+          </div>
+        </div>
+        <div class="vcap" style="margin-top:12px">展开卡与标签保持 <b>16px</b> 间距，以标签侧为 <b>transform-origin</b> 放大出现，不会遮住鼠标当前位置。</div>
+      </div>
+
+      <!-- ③ 吸附与隐藏 -->
+      <div class="vcard" style="height:470px">
+        <div class="vhead">
+          <div class="vnum">3</div>
+          <div class="vtitle">贴边吸附 · 自动隐藏</div>
+          <div class="vtag">snap 48px · idle 2.5s</div>
+        </div>
+        <div class="vcap">拖动时实时计算到窗口四边距离，距边缘 <b>≤48px</b> 松手即吸附；吸附后闲置 <b>2.5s</b> 向屏外滑出，只保留 <b>10px</b> 标签条。</div>
+        <div class="seq">
+          <div class="frame">
+            <div class="fl"><b>1</b> 拖动中</div>
+            <div class="screen">
+              <div class="wall"></div>
+              <div class="mini" style="right:74px; top:63px; width:104px; height:30px; border-radius:99px; display:flex; align-items:center; gap:7px; padding:0 10px">
+                <svg width="14" height="14" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="#f7ad31" stroke-width="2.4" stroke-dasharray="29.9 44" transform="rotate(-90 9 9)"/></svg>
+                <span style="font-size:11px;font-weight:700">68%</span>
+              </div>
+              <div style="position:absolute; right:8px; top:63px; width:52px; border-top:1.5px dashed rgba(86,134,254,.6)"></div>
+              <div class="edge2"></div>
+            </div>
+          </div>
+          <div class="frame">
+            <div class="fl"><b>2</b> 吸附</div>
+            <div class="screen">
+              <div class="wall"></div>
+              <div class="mini" style="right:0; top:50%; transform:translateY(-50%); width:34px; height:96px; border-radius:10px 0 0 10px; border-right:none; display:grid; place-items:center">
+                <span style="writing-mode:vertical-rl;font-size:10.5px;font-weight:700;letter-spacing:1.4px">68%</span>
+              </div>
+              <div class="edge2"></div>
+            </div>
+          </div>
+          <div class="frame">
+            <div class="fl"><b>3</b> 闲置隐藏</div>
+            <div class="screen">
+              <div class="wall"></div>
+              <div class="mini" style="right:-26px; top:50%; transform:translateY(-50%); width:34px; height:96px; border-radius:10px 0 0 10px; border-right:none; display:grid; place-items:center">
+                <span style="writing-mode:vertical-rl;font-size:10.5px;font-weight:700;letter-spacing:1.4px;color:#c9ccd2">68%</span>
+              </div>
+              <div style="position:absolute; right:6px; top:50%; width:6px; height:96px; transform:translateY(-50%); border-radius:3px; background:rgba(86,134,254,.26); box-shadow:0 0 14px rgba(86,134,254,.40)"></div>
+              <div class="edge2"></div>
+            </div>
+          </div>
+        </div>
+        <div class="vcap" style="margin-top:14px">鼠标移到 10px 标签条：<b>150ms</b> 滑回完整标签，继续悬停 <b>250ms</b> 弹出详情卡；双击标签条固定 / 取消自动隐藏。位置与吸附边写入 <b>$DSH_HOME/opencode-usage-hud/config.json</b>。</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 底部规格 -->
+  <div class="specs">
+    <div class="spec">
+      <div class="sh"><i></i><b>拖动定位</b></div>
+      <p>按住标签拖到窗口任意位置（pointer 事件 + translate3d，不重排布局）；松手落位并持久化到 <code>$DSH_HOME/opencode-usage-hud/config.json</code>。</p>
+    </div>
+    <div class="spec">
+      <div class="sh"><i></i><b>悬停展开</b></div>
+      <p>移入 <code>120ms</code> 弹出详情卡，移出 <code>200ms</code> 收起；拖动过程抑制展开；单击可临时固定，<code>Esc</code> / 点外部取消。</p>
+    </div>
+    <div class="spec">
+      <div class="sh"><i></i><b>贴边吸附 · 自动隐藏</b></div>
+      <p>距边缘 <code>≤48px</code> 自动吸附并转竖排；闲置 <code>2.5s</code> 滑出只留 <code>10px</code> 标签条，悬停 <code>150ms</code> 唤回。</p>
+    </div>
+    <div class="spec">
+      <div class="sh"><i></i><b>设置与绑定</b></div>
+      <p>无独立设置页：刷新间隔 / 自动隐藏 / 额外统计内联在卡片里。绑定零配置——自动读取本机 opencode 凭据，失败时卡片给引导并支持「重新检测」。</p>
+    </div>
+    <div class="spec">
+      <div class="sh"><i></i><b>刷新与数据源</b></div>
+      <p>默认 <code>5 分钟</code>，可选 1 / 2 / 5 / 15 / 30 / 60 分钟或仅手动；Host 定时采集，页面只读缓存。官方 <code>zen/go/v1/usage</code> 优先，失败降级本地并标注来源。</p>
+    </div>
+  </div>
+
+  <div class="note">示意图 · 数值为示例数据，用于确认视觉与交互方案</div>
+</div>
+</body>
+</html>

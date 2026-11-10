@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "OpenCode usage HUD",
+    "description": "Floating label showing OpenCode Go 5-hour, weekly and monthly usage; hover to expand, drag anywhere, snaps and hides at window edges."
+  }
+}

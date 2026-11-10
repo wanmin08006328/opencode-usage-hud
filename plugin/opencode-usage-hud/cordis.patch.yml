@@ -1,0 +1,7 @@
+# opencode 用量悬浮 HUD：插入一个双面插件行。
+# Host 半（exports "."）负责读取 OpenCode 凭据、采集 Go 用量并注册
+# /api/opencode-usage/* 路由；`dsh.client` 声明让浏览器半（exports "./client"）
+# 把标签式 HUD 注册到 frame 级悬浮层 shell.overlay。
+- insert:
+    - id: ui-opencode-usage-hud
+      name: '@local/opencode-usage-hud'

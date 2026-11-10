@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# DSH 运行时记忆（私有，不入库）
+.mnemon/
+
+# 单测临时产物（含真实用量快照与账号信息）
+test/.tmp/
+
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 日志与本地环境
+*.log
+.env
+.env.*

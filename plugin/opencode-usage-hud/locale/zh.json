@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "opencode 用量悬浮 HUD",
+    "description": "在界面角落悬浮显示 OpenCode Go 订阅的 5 小时 / 每周 / 每月用量，悬停展开详情，可拖动并贴边自动隐藏。"
+  }
+}
