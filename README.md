@@ -67,3 +67,7 @@ node test/host-collector.test.mjs
 ```
 
 只读真实 OpenCode 数据库并调用真实额度接口，写入全部落在 `test/.tmp` 下。
+
+## 许可证
+
+[MIT](LICENSE) © 2026 wanmin08006328

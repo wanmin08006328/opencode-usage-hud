@@ -2,6 +2,7 @@
   "name": "@local/opencode-usage-hud",
   "version": "1.0.5",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Floating OpenCode Go usage HUD for the DeepSeek Harness Web GUI.",
   "exports": {
